@@ -54,9 +54,6 @@ local function loadSheet(part, slot, sheetName, imagePath)
 end
 
 local function hatSheetName(avatarKey, hatIndex, hatSprite)
-  if avatarKey == "goldfox" then
-    return "goldfoxHeadSprite"
-  end
   if hatIndex > 1 then
     return avatarKey .. hatSprite
   end

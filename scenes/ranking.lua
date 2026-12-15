@@ -31,7 +31,6 @@ function scene:createScene()
   local BLACK = { 0, 0, 0, 1 }
   local SELECTED = { 0.4392156862745098, 0.25098039215686274, 0.18823529411764706, 1 }
   local LIST_COLOR = { 0.9529411764705882, 0.8980392156862745, 0.803921568627451 }
-  local STAR_LIMITS = { 1, 10, 50 }
   local _, AVATAR_Y = adaptiveUI.coverPoint(100, 178)
   local AVATAR_X = 100 + PANEL_SHIFT
   local STATS_X = 115 + PANEL_SHIFT
@@ -287,24 +286,6 @@ function scene:createScene()
         ratingText.anchorX, ratingText.anchorY = 1, 1
         ratingText.x, ratingText.y = 240, 36
         row:insert(ratingText)
-        if currentTab == WEEKLY then
-          if rowNumber > 0 then
-            ratingText.x = 220
-          end
-          local stars = 0
-          if rowNumber <= STAR_LIMITS[1] and rowNumber > 0 then
-            stars = 3
-          elseif rowNumber > STAR_LIMITS[1] and rowNumber <= STAR_LIMITS[2] then
-            stars = 2
-          elseif rowNumber > STAR_LIMITS[2] and rowNumber <= STAR_LIMITS[3] then
-            stars = 1
-          end
-          if stars > 0 then
-            local star = display.newImageRect("images/gui/ranking/star" .. stars .. ".png", 25, 10)
-            star.x, star.y = 236, 24
-            row:insert(star)
-          end
-        end
         function row.setPressEffect()
           nameText:setFillColor(SELECTED[1], SELECTED[2], SELECTED[3], SELECTED[4])
           ratingText:setFillColor(SELECTED[1], SELECTED[2], SELECTED[3], SELECTED[4])
@@ -415,43 +396,8 @@ function scene:createScene()
     displayGroup = view,
   })
 
-  local starsInfo = display.newImageRect("images/gui/ranking/starsInfo.png", 55, 45)
-  starsInfo.anchorX, starsInfo.anchorY = 0, 0
-  starsInfo.x, starsInfo.y = 0, 14
-  prizeGroup:insert(starsInfo)
-  local quickPlayOnly = display.newText("(Only Quick Play)", 0, 0, font, fontSize * 1.2)
-  quickPlayOnly:setFillColor(0.9372549019607843, 0.8980392156862745, 0.788235294117647, 1)
-  quickPlayOnly.xScale, quickPlayOnly.yScale = 0.5, 0.5
-  quickPlayOnly.anchorX, quickPlayOnly.anchorY = 0, 0
-  quickPlayOnly.x, quickPlayOnly.y = 15, 60
-  prizeGroup:insert(quickPlayOnly)
-
+  -- weekly prizes (star tiers, coins, diamond doe) are not handed out offline, so only the time left is shown.
   function showPrizes(packet)
-    for place = 1, 3 do
-      local prize = packet.a[place]
-      if prize.t then
-        local icon, label = nil, ""
-        if tonumber(prize.t) == 1 then
-          icon, label = "diamondDoe", "1 x"
-        elseif tonumber(prize.t) == 2 then
-          icon, label = "coin", prize.v
-        end
-        local text = display.newText(label, 0, 0, font, fontSize * 1.5)
-        text:setFillColor(1, 1, 1, 1)
-        text.xScale, text.yScale = 0.5, 0.5
-        text.anchorX, text.anchorY = 0, 0
-        text.x = 65
-        text.y = -4 + 16 * place
-        prizeGroup:insert(text)
-        if icon then
-          local image = display.newImageRect("images/gui/ranking/" .. icon .. ".png", 10, 10)
-          image.anchorX, image.anchorY = 0, 0
-          image.x = text.x + text.width / 2 + 2
-          image.y = text.y + 4
-          prizeGroup:insert(image)
-        end
-      end
-    end
     local minutes = math.abs(tonumber(packet.t))
     timeLeftText = display.newText(math.floor(minutes / 24 / 60) .. "d " .. math.floor(minutes / 60 % 24) .. "h "
       .. math.floor(minutes % 60) .. "m", 0, 0, font, fontSize * 1.2)

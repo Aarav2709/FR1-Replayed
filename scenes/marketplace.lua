@@ -30,6 +30,10 @@ end
 
 function scene:createScene()
   local extra = display.contentWidth - 480
+  -- the stall is pinned to the right edge and stretched left on wide screens; shift the preview,
+  -- carousel and buy button back by half of that so they sit in the middle of the stall.
+  local center = -extra * 0.5
+  local PREVIEW_X = 290 + center
   local view = display.newGroup()
   self.view:insert(view)
   view.x = extra
@@ -99,12 +103,12 @@ function scene:createScene()
   local function spawnTrailParticle()
     local particle = createSprite.changeSpriteItem(itemTrail, view, 0)
     particle:setFrame(math.random(5))
-    particle.x = 290
+    particle.x = PREVIEW_X
     particle.y = 120 + math.random(-20, 20)
     particle.xScale, particle.yScale = 0.98, 0.98
-    transition.to(particle, { time = 200, x = 236 })
+    transition.to(particle, { time = 200, x = PREVIEW_X - 54 })
     transition.to(particle, {
-      time = 500, delay = 200, x = 180, alpha = 0, onComplete = function() display.remove(particle) end,
+      time = 500, delay = 200, x = PREVIEW_X - 110, alpha = 0, onComplete = function() display.remove(particle) end,
     })
     bringAvatarToFront()
   end
@@ -127,7 +131,7 @@ function scene:createScene()
         display.remove(body)
       end
       body = createSprite.changeSpriteAvatar(index, view, 0)
-      body.x, body.y = 290, 120
+      body.x, body.y = PREVIEW_X, 120
       body.xScale, body.yScale = 0.5, 0.5
       body.timeScale = 0.4
       body:play()
@@ -136,7 +140,7 @@ function scene:createScene()
         display.remove(hat)
       end
       hat = createSprite.changeSpriteHat(index, view, 0)
-      hat.x, hat.y = 290, 108
+      hat.x, hat.y = PREVIEW_X, 108
       hat.xScale, hat.yScale = 0.5, 0.5
       hat.timeScale = 0.4
       body:prepare("normal")
@@ -151,7 +155,7 @@ function scene:createScene()
         display.remove(boots)
       end
       boots = createSprite.changeSpriteBoots(index, view, 0)
-      boots.x, boots.y = 290, 120
+      boots.x, boots.y = PREVIEW_X, 120
       boots.xScale, boots.yScale = 0.5, 0.5
       boots.timeScale = 0.4
       boots:play()
@@ -168,7 +172,7 @@ function scene:createScene()
     nameText = display.newText(currentList[index][1], 0, 0, font, FONT_SIZE * 2)
     nameText:setFillColor(WHITE[1], WHITE[2], WHITE[3], WHITE[4])
     nameText.xScale, nameText.yScale = 0.5, 0.5
-    nameText.x, nameText.y = 290, 280
+    nameText.x, nameText.y = PREVIEW_X, 280
     view:insert(nameText)
     showPart(part, index)
     if part ~= BOOTS then
@@ -329,7 +333,7 @@ function scene:createScene()
     })
     carousel.anchorX, carousel.anchorY = 0, 1
     carousel.anchorChildren = true
-    carousel.x, carousel.y = 145, 264
+    carousel.x, carousel.y = 145 + center, 264
     view:insert(carousel)
     carousel:startAt(selected)
     view:insert(leftBar)
@@ -549,7 +553,7 @@ function scene:createScene()
       string = storyboard.localized.get("Buy"), size = 35, languageSizes = { fr = 23, es = 22, ja = 25, de = 25 },
       color = { 0.39215686274509803, 0.39215686274509803, 0.39215686274509803 },
     },
-    width = 79, height = 50, onRelease = onBuy, x = 430, y = 290, displayGroup = view,
+    width = 79, height = 50, onRelease = onBuy, x = 430 + center, y = 290, displayGroup = view,
   })
   view:insert(leftBar)
 

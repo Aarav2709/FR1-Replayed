@@ -23,9 +23,12 @@ local cleanUp
 
 local PLAYER_SCREEN_X, PLAYER_SCREEN_Y = 150, 204
 -- wide screens zoom in around the player so the view stays close to the original 480 wide one.
-local ZOOM = math.max(1, math.sqrt(display.actualContentWidth / 480))
-local PROGRESS_BAR_WIDTH = 340
-local PROGRESS_BAR_LEFT = (display.contentWidth - PROGRESS_BAR_WIDTH) * 0.5
+-- ZOOM_STRENGTH: 0 = no zoom, 1 = exactly the original 480 wide view. higher hides more of the map edges.
+local ZOOM_STRENGTH = 0.8
+local ZOOM = math.max(1, (display.actualContentWidth / 480) ^ ZOOM_STRENGTH)
+-- 340 wide on a 480 screen; wider screens keep the same gap to the jump and power-up buttons.
+local PROGRESS_BAR_WIDTH = 340 + math.max(0, display.actualContentWidth - 480)
+local PROGRESS_BAR_LEFT = display.contentCenterX - PROGRESS_BAR_WIDTH * 0.5
 local FINISH_TIMEOUT = 30000
 local KILLING_POWER_UPS = { [1] = "blade", [2] = "trap", [3] = "lightning", [9] = "ninja" }
 
@@ -234,8 +237,14 @@ function scene:enterScene()
     ninjaArrow.alpha = me.ninjaMark and 1 or 0
   end
 
+  -- progress runs to the finish line, not the end of the map, so a finished racer reaches the end of the bar.
+  local function progressX(x)
+    local progress = math.min(1, math.max(0, x / map.getGoalX()))
+    return progress * PROGRESS_BAR_WIDTH + PROGRESS_BAR_LEFT
+  end
+
   local function updateHead(i)
-    heads[i].x = players[i].x / (map.getLength() - 10) * PROGRESS_BAR_WIDTH + PROGRESS_BAR_LEFT
+    heads[i].x = progressX(players[i].x)
   end
 
   local function showPosition(place)
@@ -903,14 +912,14 @@ function scene:enterScene()
     players[i].connected = false
     players[i].setKillMessageFunction(killMessage)
   end
-  map.setMapName(gameGroup, me.x)
+  map.setMapName(gameGroup, me.x, ZOOM)
   powerUps.init()
   powerUps.addPlaySoundFunction(playSound)
   showPowerUpIcon(me.getPowerUp())
 
   for i = 1, #players do
     heads[i] = players[i].getPlayerHead()
-    heads[i].x = players[i].x / (map.getLength() - 10) * PROGRESS_BAR_WIDTH + PROGRESS_BAR_LEFT
+    heads[i].x = progressX(players[i].x)
     heads[i].y = display.contentHeight + 2
     view:insert(heads[i])
     if storyboard.config.tutorial then

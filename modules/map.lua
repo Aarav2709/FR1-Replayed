@@ -48,6 +48,10 @@ function map.getLength()
   return CELL_WIDTH * columns
 end
 
+function map.getGoalX()
+  return goalX
+end
+
 function map.isInGoal(x)
   return x > goalX
 end
@@ -70,8 +74,8 @@ function map.init(id, gameGroup, foregroundGroup, nearGroup, mountainGroup, clou
   return mapBackgrounds.getStartYPos()
 end
 
-function map.setMapName(group, playerX)
-  mapBackgrounds.insertMapName(group, playerX)
+function map.setMapName(group, playerX, zoom)
+  mapBackgrounds.insertMapName(group, playerX, zoom)
 end
 
 function map.clean()

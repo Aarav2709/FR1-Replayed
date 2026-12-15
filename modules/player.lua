@@ -1424,15 +1424,18 @@ function player.new(id, username, avatarData, startPowerUp, isLocal, players, st
   body:insert(magnetUse)
 
   local headOffset = HEAD_BAR_OFFSETS[accessories.getAvatarName(avatarIndex)] or {}
-  headMarker:insert(headMarkerImage)
-  headMarker:insert(sprites.spriteHeadBar)
-  headMarker:insert(icons.ninjaBarImage)
-  headMarker.anchorChildren = true
-  headMarker.anchorX = 0.5
-  headMarker.anchorY = 1
+  -- fixed layout: the group origin is the bottom centre of the marker image. anchorChildren would
+  -- anchor on the bounds of the hat sprite, whose trimmed frames differ per animal and hat, and
+  -- the cards in the progress bar would sit at different heights.
+  local headContent = display.newGroup()
+  headMarker:insert(headContent)
+  headContent.y = -headMarkerImage.height * 0.5 - 2
+  headContent:insert(headMarkerImage)
+  headContent:insert(sprites.spriteHeadBar)
+  headContent:insert(icons.ninjaBarImage)
   sprites.spriteHeadBar.y = headOffset[1] or 0
   sprites.spriteHeadBar.x = headOffset[2] or -3
-  headMarker:insert(disconnectedIcon)
+  headContent:insert(disconnectedIcon)
   disconnectedIcon.alpha = 0
   disconnectedIcon.y = 5
   disconnectedIcon.x = 1

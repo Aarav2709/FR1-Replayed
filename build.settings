@@ -17,10 +17,10 @@ settings = {
     enableMinimizeButton = true,
     enableCloseButton = true,
     suspendWhenMinimized = true,
-    titleText = { default = "Fun Run 1: Replayed" },
+    titleText = { default = "FR1: Replayed" },
   },
   android = {
-    versionCode = "2",
+    versionCode = "3",
     usesPermissions = {
       "android.permission.INTERNET",
       "android.permission.ACCESS_WIFI_STATE",
@@ -31,6 +31,7 @@ settings = {
   iphone = {
     xcassets = "iOSResources/Images.xcassets",
     plist = {
+      CFBundleDisplayName = "FR1: Replayed",
       UIStatusBarHidden = true,
       UIPrerenderedIcon = true,
     },

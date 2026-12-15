@@ -167,13 +167,16 @@ function mapBackgrounds.generateBackgrounds(gameGroup, nearGroup, mountainGroup,
   addImage(BG .. config.sky, display.screenOriginX, 360, math.max(480, display.actualContentWidth), 360, skyGroup)
 end
 
-function mapBackgrounds.insertMapName(group, playerX)
+-- zoom is the scale of the group the name goes in: the size and the offset from the player are divided
+-- by it, so the name looks the same on screen as it does unzoomed and is not pushed off the bottom.
+function mapBackgrounds.insertMapName(group, playerX, zoom)
+  zoom = zoom or 1
   local text = display.newText(mapInfo.getMapName(mapId), 0, 0, storyboard.gameDataTable.font, 80)
   text:setFillColor(1, 1, 1)
-  text.xScale = 0.5
-  text.yScale = 0.5
-  text.x = playerX + 90
-  text.y = startY + 75
+  text.xScale = 0.5 / zoom
+  text.yScale = 0.5 / zoom
+  text.x = playerX + 90 / zoom
+  text.y = startY + 75 / zoom
   group:insert(text)
 end
 
