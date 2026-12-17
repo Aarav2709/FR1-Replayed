@@ -2,6 +2,17 @@
 
 FR1 Replayed is a fan made revival of Fun Run 1 (v2.24.1) for mobile and PC. The game runs offline and saves progress on the device. Friends on the same network can race each other over LAN.
 
+<table>
+  <tr>
+    <td><img src="screenshots/main_menu.png" alt="Main menu"></td>
+    <td><img src="screenshots/shop.png" alt="Shop"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/map_selection.png" alt="Map selection"></td>
+    <td><img src="screenshots/in_game.png" alt="In game"></td>
+  </tr>
+</table>
+
 ## Features
 
 * Quick Play races against bots, with map voting, coins and rating
