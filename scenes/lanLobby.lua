@@ -1,19 +1,22 @@
--- lan lobby. players, map choice and start.
+-- custom play lobby. the racers on the left, the map on the right; the host picks the map and starts.
 
 local storyboard = require("modules.storyboard")
-local adaptiveUI = require("modules.adaptiveUI")
 local gui = require("modules.gui")
 local mapInfo = require("modules.mapInfo")
 local createSprite = require("modules.createSprite")
 local lan = require("modules.lan")
+local ui = require("modules.customPlayUI")
 
 local scene = storyboard.newScene()
 
-local SLOTS = { { 0.45, 0.27, 0.45 }, { 0.77, 0.27, 0.45 }, { 0.45, 0.72, 0.9 }, { 0.77, 0.72, 0.9 } }
+local SLOT_SHARES = { { 0.3, 72 }, { 0.7, 72 }, { 0.3, 182 }, { 0.7, 182 } }
+local NAME_OFFSET = 52
+local AVATAR_SCALE = 0.45
+local CARD_Y = 128
 
 local homeButton, startButton, prevButton, nextButton
 local slotGroups, noUserImages, nameTexts, avatars = {}, {}, {}, {}
-local mapImage, mapText, infoText
+local mapImage, mapCard, mapText, infoText, countText
 local mapIds = {}
 local shownMap = -1
 local started = false
@@ -22,8 +25,8 @@ local onFrame, onKey
 
 function scene:createScene()
   local view = self.view
-  local font = storyboard.gameDataTable.font
   local isHost = lan.getRole() == "host"
+  local leftWidth = ui.leftWidth()
   started = false
   avatars = { {}, {}, {}, {} }
   slotGroups, noUserImages, nameTexts = {}, {}, {}
@@ -34,41 +37,33 @@ function scene:createScene()
     mapIds[#mapIds + 1] = mapInfo.getMapId(name)
   end
 
-  local background = display.newImageRect("images/gui/background/login.png", 480, 320)
-  background.x = display.contentWidth * 0.5
-  background.y = display.contentHeight * 0.5
-  view:insert(background)
-  local lobbyBackground = adaptiveUI.newSidebarBackground("images/gui/background/lobbyCustomPlay.png")
-  view:insert(lobbyBackground)
+  ui.newBackground(view, isHost and "Choose a Map" or "Map")
 
   for i = 1, 4 do
+    local x, y = leftWidth * SLOT_SHARES[i][1], SLOT_SHARES[i][2]
     slotGroups[i] = display.newGroup()
+    slotGroups[i].x, slotGroups[i].y = x, y
     view:insert(slotGroups[i])
-    noUserImages[i] = display.newImageRect("images/gui/lobby/noUser.png", 100, 100)
+    noUserImages[i] = display.newImageRect("images/gui/lobby/noUser.png", 84, 84)
     slotGroups[i]:insert(noUserImages[i])
-    nameTexts[i] = display.newText("", 0, 0, font, storyboard.localized.getFontSize() * 2.5)
-    nameTexts[i]:setFillColor(1, 1, 1)
-    nameTexts[i].xScale, nameTexts[i].yScale = 0.5, 0.5
-    nameTexts[i].anchorX, nameTexts[i].anchorY = 0.5, 0
-    nameTexts[i].x = display.contentWidth * SLOTS[i][1]
-    nameTexts[i].y = display.contentHeight * SLOTS[i][3]
-    view:insert(nameTexts[i])
-    slotGroups[i].x = display.contentWidth * SLOTS[i][1]
-    slotGroups[i].y = display.contentHeight * SLOTS[i][2]
+    nameTexts[i] = ui.newText(view, "Waiting", x, y + NAME_OFFSET, 15, ui.WHITE)
+    nameTexts[i].alpha = 0.7
   end
 
-  mapText = display.newText("", 0, 0, font, 28)
-  mapText:setFillColor(1, 1, 1)
-  mapText.xScale, mapText.yScale = 0.5, 0.5
-  mapText.x, mapText.y = 50, display.contentHeight * 0.5 + 62
-  view:insert(mapText)
+  countText = ui.newText(view, "", leftWidth * 0.5, 14, 13, ui.WHITE)
 
-  local info = isHost and ("Your address " .. (lan.getLocalIP() or "unknown")) or "Waiting for the host"
-  infoText = display.newText(info, 0, 0, font, 28)
-  infoText:setFillColor(1, 1, 1)
-  infoText.xScale, infoText.yScale = 0.5, 0.5
-  infoText.x, infoText.y = display.contentWidth * 0.5, 12
-  view:insert(infoText)
+  mapCard = display.newImageRect("images/gui/customplay/mapMarker.png", 100, 130)
+  mapCard.x, mapCard.y = ui.panelCenter(), CARD_Y
+  view:insert(mapCard)
+  mapText = ui.newText(view, "", ui.panelCenter(), CARD_Y + 78, 15, ui.DARK, ui.PANEL_WIDTH - 10)
+
+  local info
+  if isHost then
+    info = "Friends join from Custom Play.\nYour address: " .. (lan.getLocalIP() or "unknown")
+  else
+    info = "Waiting for the host\nto start the race."
+  end
+  infoText = ui.newText(view, info, ui.panelCenter(), 252, 10, ui.DARK, ui.PANEL_WIDTH - 14)
 
   local function stepMap(step)
     local current = 1
@@ -83,31 +78,38 @@ function scene:createScene()
 
   if isHost then
     prevButton = gui.newButton({
-      image = "images/gui/button/left.png", width = 24, height = 24, x = 18, y = display.contentHeight * 0.5,
+      image = "images/gui/button/left.png", width = 28, height = 28, x = ui.panelLeft() + 20, y = CARD_Y,
       onRelease = function() stepMap(-1) end, displayGroup = view,
     })
     nextButton = gui.newButton({
-      image = "images/gui/button/right.png", width = 24, height = 24, x = 82, y = display.contentHeight * 0.5,
+      image = "images/gui/button/right.png", width = 28, height = 28, x = display.contentWidth - 20, y = CARD_Y,
       onRelease = function() stepMap(1) end, displayGroup = view,
     })
+    function mapCard:touch(event)
+      if event.phase == "ended" then
+        stepMap(1)
+      end
+      return true
+    end
     startButton = gui.newButton({
       image = "images/gui/button/blank.png",
-      text = { string = storyboard.localized.get("Start"), size = 25 },
-      width = 80, height = 50, x = display.contentWidth - 50, y = display.contentHeight - 30, displayGroup = view,
-      onRelease = function() lan.start() end,
+      text = { string = storyboard.localized.get("Start"), size = 22 },
+      width = ui.SIGN_WIDTH, height = ui.SIGN_HEIGHT, x = ui.signX(3), y = ui.SIGN_Y, displayGroup = view,
+      onRelease = function()
+        if scene.onStart then
+          scene.onStart()
+        end
+      end,
     })
-    startButton.showButton(false)
   end
   homeButton = gui.newButton({
     image = "images/gui/button/home.png",
-    width = storyboard.gameDataTable.backButton[1], height = storyboard.gameDataTable.backButton[2],
+    width = ui.SIGN_WIDTH, height = ui.SIGN_HEIGHT, x = ui.signX(1), y = ui.SIGN_Y, displayGroup = view,
     onRelease = function()
       lan.leave()
-      storyboard.gotoScene("scenes.mainMenu")
+      storyboard.gotoScene("scenes.lan")
       storyboard.purgeScene("scenes.lanLobby")
     end,
-    x = storyboard.gameDataTable.backButton[3], y = storyboard.gameDataTable.backButton[4],
-    displayGroup = view,
   })
 end
 
@@ -115,26 +117,27 @@ function scene:enterScene()
   local view = self.view
   local backKeyEnabled, backPressed = false, false
   local isHost = lan.getRole() == "host"
+  local canStart = false
+
+  -- a greyed sign while nobody has joined. tinted, not faded, so the post behind it does not show through.
+  local function setStartEnabled(enabled)
+    canStart = enabled
+    if startButton then
+      startButton:setFillColor(enabled and 1 or 0.6)
+      startButton.getText().alpha = enabled and 1 or 0.5
+    end
+  end
+  setStartEnabled(false)
 
   local function removeAvatar(slot)
-    for _, part in pairs(avatars[slot]) do
-      display.remove(part)
-    end
+    ui.removeAvatar(avatars[slot])
     avatars[slot] = {}
   end
 
   local function showAvatar(slot, avatar)
     removeAvatar(slot)
     noUserImages[slot].alpha = 0
-    local parts = avatars[slot]
-    parts.spriteBody = createSprite.changeSpriteAvatar(avatar[1], slotGroups[slot], slot)
-    parts.spriteHat = createSprite.changeSpriteHat(avatar[2], slotGroups[slot], slot)
-    parts.spriteBoots = createSprite.changeSpriteBoots(avatar[4], slotGroups[slot], slot)
-    parts.spriteBoots:setFrame(4)
-    for _, part in pairs(parts) do
-      part.xScale, part.yScale = 0.5, 0.5
-    end
-    parts.spriteHat.y = -12
+    avatars[slot] = ui.newAvatar(slotGroups[slot], avatar, slot, AVATAR_SCALE)
   end
 
   local function showMap(id)
@@ -142,12 +145,9 @@ function scene:enterScene()
       return
     end
     shownMap = id
-    if mapImage then
-      display.remove(mapImage)
-      mapImage = nil
-    end
+    display.remove(mapImage)
     mapImage = display.newImageRect("images/map/" .. mapInfo.getMapIcon(id) .. ".png", 80, 104)
-    mapImage.x, mapImage.y = 50, display.contentHeight * 0.5
+    mapImage.x, mapImage.y = mapCard.x, mapCard.y
     view:insert(mapImage)
     mapText.text = mapInfo.getMapName(id)
   end
@@ -174,19 +174,22 @@ function scene:enterScene()
       for slot = 1, 4 do
         local player = event.players[slot]
         if player then
-          if nameTexts[slot].text ~= player.n then
+          if nameTexts[slot].text ~= player.n or not avatars[slot].body then
             nameTexts[slot].text = player.n
+            nameTexts[slot].alpha = 1
             showAvatar(slot, player.a)
           end
         else
-          nameTexts[slot].text = ""
+          nameTexts[slot].text = "Waiting"
+          nameTexts[slot].alpha = 0.7
           removeAvatar(slot)
           noUserImages[slot].alpha = 1
         end
       end
+      countText.text = count .. " / 4 racers"
       showMap(event.map)
       if isHost then
-        startButton.showButton(count > 1)
+        setStartEnabled(count > 1)
       end
     elseif event.type == "start" then
       started = true
@@ -199,8 +202,17 @@ function scene:enterScene()
       leave("scenes.gamePlay")
     elseif event.type == "closed" then
       started = true
-      alert = native.showAlert("LAN", closedMessages[event.reason] or "Disconnected",
+      alert = native.showAlert("Custom Play", closedMessages[event.reason] or "Disconnected",
         { storyboard.localized.get("Ok") }, function() leave("scenes.lan") end)
+    end
+  end
+
+  function scene.onStart()
+    if canStart then
+      lan.start()
+    else
+      setStartEnabled(false)
+      infoText.text = "Wait for a friend to join\nbefore starting."
     end
   end
 
@@ -212,8 +224,7 @@ function scene:enterScene()
       backPressed = false
       backKeyEnabled = false
       lan.leave()
-      storyboard.gotoScene("scenes.mainMenu")
-      storyboard.purgeScene("scenes.lanLobby")
+      leave("scenes.lan")
     end
   end
 
@@ -234,6 +245,7 @@ function scene:enterScene()
         startButton.addListener()
         prevButton.addListener()
         nextButton.addListener()
+        mapCard:addEventListener("touch", mapCard)
       end
       backKeyEnabled = true
     end
@@ -256,6 +268,7 @@ function scene:exitScene()
     startButton.removeListener()
     prevButton.removeListener()
     nextButton.removeListener()
+    mapCard:removeEventListener("touch", mapCard)
   end
   Runtime:removeEventListener("key", onKey)
   Runtime:removeEventListener("enterFrame", onFrame)
@@ -264,7 +277,7 @@ end
 function scene:destroyScene()
   avatars = { {}, {}, {}, {} }
   homeButton, startButton, prevButton, nextButton = nil, nil, nil, nil
-  mapImage = nil
+  mapImage, mapCard = nil, nil
 end
 
 scene:addEventListener("createScene", scene)

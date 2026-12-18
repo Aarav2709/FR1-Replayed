@@ -6,6 +6,7 @@ local createSprite = require("modules.createSprite")
 
 local comm = {}
 
+local TOAST_SCALE = 0.7
 local BROWN = { 0.24313725490196078, 0.14901960784313725, 0.11764705882352941 }
 
 local pendingAccount
@@ -31,17 +32,30 @@ local function showChallengeCompleted(packet)
   group:insert(background)
 
   local content = display.newGroup()
+  local textX = 20
+  if packet.k == "a" then
+    local trophy = display.newImageRect("images/gui/extra/postlobbyTrophy.png", 15, 15)
+    if trophy then
+      trophy.anchorX, trophy.anchorY = 0, 0.5
+      trophy.x, trophy.y = -20, 0
+      content:insert(trophy)
+    end
+  end
   local coin = display.newImageRect("images/gui/extra/coin.png", 15, 15)
   coin.anchorX, coin.anchorY = 0, 0.5
   coin.x, coin.y = 0, 0
   content:insert(coin)
   local title = packet.h and storyboard.localized.get(packet.h) or ""
-  local text = display.newText(packet.c .. " " .. title, 0, 0, storyboard.gameDataTable.font,
+  local message = packet.c .. " " .. title
+  if packet.k == "a" then
+    message = "+" .. packet.c .. "   " .. title
+  end
+  local text = display.newText(message, 0, 0, storyboard.gameDataTable.font,
     storyboard.localized.getFontSize() * 2.5)
   text.anchorX, text.anchorY = 0, 0.5
   text:setFillColor(BROWN[1], BROWN[2], BROWN[3])
   text.xScale, text.yScale = 0.5, 0.5
-  text.x, text.y = 20, 0
+  text.x, text.y = textX, 0
   content:insert(text)
   content.anchorX, content.anchorY = 0.5, 1
   content.anchorChildren = true
@@ -56,8 +70,10 @@ local function showChallengeCompleted(packet)
     end
   end
 
+  -- smaller than the original drop down so it covers less of the screen.
+  group.xScale, group.yScale = TOAST_SCALE, TOAST_SCALE
   group.x = display.contentWidth * 0.5
-  group.y = background.height + 5
+  group.y = background.height * TOAST_SCALE + 4
   group.alpha = 0
   if storyboard.database.getSound() == 1 then
     audio.play(storyboard.gameDataTable.sounds.challangeCompleted)
@@ -145,6 +161,7 @@ local function onSocialPacket(packet)
 
   elseif m == "o" then
     if packet.a == 1 then
+      -- packet.c is applied after the price so coins from a purchase achievement are kept.
       local item = accessories.getItem(packet.i)
       storyboard.database.addItem(item.category, packet.i)
       storyboard.database.decreaseMoney(item.price)
@@ -165,6 +182,12 @@ local function onSocialPacket(packet)
     comm.callback(packet)
 
   elseif m == "r" then
+    if packet.c then
+      storyboard.database.setMoney(packet.c)
+    end
+    comm.callback(packet)
+
+  elseif m == "v" or m == "L" then
     if packet.c then
       storyboard.database.setMoney(packet.c)
     end
@@ -248,6 +271,11 @@ function comm.getRepports() send({ m = "y" }) end
 function comm.getTopList() send({ m = "h" }) end
 function comm.getWeeklyList() send({ m = "u" }) end
 function comm.getDaliyChallanges() send({ m = "r" }) end
+function comm.getAchievements() send({ m = "v" }) end
+
+function comm.reportLanRace(result)
+  send({ m = "L", position = result.position, kills = result.kills, deaths = result.deaths, racers = result.racers })
+end
 function comm.getMyItems() send({ m = "n" }) end
 function comm.buyItem(itemId) send({ m = "o", i = itemId }) end
 function comm.getEarnCoins() send({ m = "z" }) end

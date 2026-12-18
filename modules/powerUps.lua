@@ -54,7 +54,7 @@ function powerUps.usePowerUp(powerUpId, userId, localUsername, user, x, y, gameG
   elseif powerUpId == 9 then
     object = ninja.new(userId, localUsername, players)
     active[slot] = object
-    players[userId].playSound("blade_activate")
+    players[userId].playSound("laser")
   elseif powerUpId == 10 then
     object = jump.new(userId, players)
     active[slot] = object

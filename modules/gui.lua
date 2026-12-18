@@ -61,7 +61,10 @@ local function onButtonTouch(button, event)
           result = button._onRelease(event)
         end
       end
-      display.getCurrentStage():setFocus(button, nil)
+      -- the release handler may have changed scene and removed this button already.
+      if button.parent then
+        display.getCurrentStage():setFocus(button, nil)
+      end
       button.isFocus = false
     end
   end

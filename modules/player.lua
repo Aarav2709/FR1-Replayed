@@ -440,48 +440,34 @@ function player.new(id, username, avatarData, startPowerUp, isLocal, players, st
     shieldEffect:play()
   end
 
-  local bloodBottomLeft, bloodTopLeft, bloodTopRight
+  -- full screen splatter. the sheet's 4 frames add more blood each step (bottom, top right, top left, streaks).
+  local BLOOD_SOURCE_WIDTH, BLOOD_SOURCE_HEIGHT = 720, 480
+  local bloodScreen
   if isLocal then
-    bloodBottomLeft = display.newImageRect("images/game/powerup/bloodScreenBL.png", 365, 88)
-    bloodBottomLeft.anchorX, bloodBottomLeft.anchorY = 0, 1
-    bloodBottomLeft.x, bloodBottomLeft.y = 0, display.contentHeight
-    bloodBottomLeft.alpha = 0
-    screenGroup:insert(bloodBottomLeft)
-    bloodTopLeft = display.newImageRect("images/game/powerup/bloodScreenTL.png", 137, 116)
-    bloodTopLeft.anchorX, bloodTopLeft.anchorY = 0, 0
-    bloodTopLeft.x, bloodTopLeft.y = 0, 0
-    bloodTopLeft.alpha = 0
-    screenGroup:insert(bloodTopLeft)
-    bloodTopRight = display.newImageRect("images/game/powerup/bloodScreenTR.png", 216, 140)
-    bloodTopRight.anchorX, bloodTopRight.anchorY = 1, 0
-    bloodTopRight.x, bloodTopRight.y = display.contentWidth, 0
-    bloodTopRight.alpha = 0
-    screenGroup:insert(bloodTopRight)
-  end
-
-  local function showNextBloodSplatter()
-    if bloodBottomLeft.alpha == 0 then
-      bloodBottomLeft.alpha = 1
-    elseif bloodTopRight.alpha == 0 then
-      bloodTopRight.alpha = 1
-    elseif bloodTopLeft.alpha == 0 then
-      bloodTopLeft.alpha = 1
-    end
+    local bloodSheet = graphics.newImageSheet("images/game/powerup/bloodScreenSprite.png",
+      { frames = spriteSheets.get("bloodScreenSprite") })
+    bloodScreen = display.newSprite(bloodSheet, { name = "splatter", start = 1, count = 4, time = 500, loopCount = 1 })
+    bloodScreen.anchorX, bloodScreen.anchorY = 0, 0
+    bloodScreen.x, bloodScreen.y = display.screenOriginX, display.screenOriginY
+    bloodScreen.xScale = display.actualContentWidth / BLOOD_SOURCE_WIDTH
+    bloodScreen.yScale = display.actualContentHeight / BLOOD_SOURCE_HEIGHT
+    bloodScreen.alpha = 0
+    screenGroup:insert(bloodScreen)
   end
 
   local function fadeBlood()
-    transition.to(bloodBottomLeft, { time = 300, alpha = 0 })
-    transition.to(bloodTopRight, { time = 300, alpha = 0 })
-    transition.to(bloodTopLeft, { time = 300, alpha = 0 })
+    if bloodScreen and bloodScreen.removeSelf then
+      transition.to(bloodScreen, { time = 300, alpha = 0 })
+    end
   end
 
   local function showBlood()
-    if isLocal then
-      showNextBloodSplatter()
+    if isLocal and bloodScreen.removeSelf then
+      transition.cancel(bloodScreen)
+      bloodScreen.alpha = 1
+      bloodScreen:setSequence("splatter")
+      bloodScreen:play()
       playSound("blood")
-      timer.performWithDelay(125, showNextBloodSplatter, 1)
-      timer.performWithDelay(250, showNextBloodSplatter, 1)
-      timer.performWithDelay(375, showNextBloodSplatter, 1)
       timer.performWithDelay(800, fadeBlood, 1)
     end
   end

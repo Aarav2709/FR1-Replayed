@@ -212,8 +212,9 @@ function createSprite.changeSpriteHat(hatIndex, group, slot)
   local cached = loadSheet("hat", slot, sheetName,
     "images/game/accessory/hat/" .. avatarKey .. "/" .. sheetName .. ".png")
 
+  -- lion hats mostly have 14 frames to match the lion body, but hats 26 and up only have 7.
   local set
-  if avatarKey == "lion" then
+  if avatarKey == "lion" and #spriteSheets.get(sheetName) >= 14 then
     set = sprite.newSpriteSet(cached[1], 1, 14)
     sprite.add(set, "normal", 1, 14, 400, 0)
   else

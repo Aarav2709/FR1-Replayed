@@ -89,7 +89,7 @@ function mapInfo.getMapElementTheme(mapId)
   if theme then
     return theme
   end
-  return mapInfo.postLobbyImages[1]
+  return mapInfo.mapElementTheme[1]
 end
 
 function mapInfo.getMapId(iconName)

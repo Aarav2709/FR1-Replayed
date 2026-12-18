@@ -75,6 +75,8 @@ if not isSimulator then
 end
 
 local function initializeGame()
+  -- seed once here too, custom play can start a race without going through the play menu.
+  math.randomseed(os.time() + system.getTimer())
   database.setupTables()
   storyboard.totalGamesPlayed = database.getNumberOfGamesPlayed()
 

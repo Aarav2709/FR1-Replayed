@@ -11,6 +11,8 @@ local ANNOUNCE_INTERVAL = 1000
 local GAME_TIMEOUT = 4000
 local GO_TIMEOUT = 10000
 local MAX_BUFFERED_EVENTS = 200
+-- maps 1-37 are the races; 38 is the tutorial.
+local RANDOM_MAP_COUNT = 37
 
 local socket
 do
@@ -18,6 +20,15 @@ do
   if ok then
     socket = library
   end
+end
+
+-- luasocket 3's plain udp() has no address family until it is bound: setoption and sendto fail
+-- before that, and binding "*" picks ipv6, which never hears ipv4 announcements. use ipv4 directly.
+local function newUdp()
+  if socket.udp4 then
+    return socket.udp4()
+  end
+  return socket.udp()
 end
 
 local role
@@ -30,6 +41,7 @@ local clients = {}
 local hostPlayer
 local mapId = 1
 local started = false
+local hostReady = false
 local lastAnnounce = 0
 local goDeadline
 
@@ -326,7 +338,7 @@ function lan.host(name, avatar)
   end
   listener:settimeout(0)
   server = listener
-  announcer = socket.udp()
+  announcer = newUdp()
   if announcer then
     announcer:settimeout(0)
     pcall(announcer.setoption, announcer, "broadcast", true)
@@ -364,9 +376,14 @@ function lan.start()
   for _, c in ipairs(clients) do
     c.ready = false
   end
+  -- "Random" (id 0) is only a lobby choice; the race needs a real map.
+  local raceMap = mapId
+  if not raceMap or raceMap < 1 then
+    raceMap = math.random(1, RANDOM_MAP_COUNT)
+  end
   local players = lobbyPacket().players
-  broadcast({ t = "start", map = mapId, players = players })
-  emit({ type = "start", map = mapId, players = players })
+  broadcast({ t = "start", map = raceMap, players = players })
+  emit({ type = "start", map = raceMap, players = players })
   goDeadline = system.getTimer() + GO_TIMEOUT
   return true
 end
@@ -496,7 +513,7 @@ function lan.startScan()
   if not socket or scanner then
     return
   end
-  scanner = socket.udp()
+  scanner = newUdp()
   if not scanner then
     return
   end
@@ -521,10 +538,18 @@ end
 function lan.getFound()
   local now = system.getTimer()
   local list = {}
+  local onNetwork = {}
   for key, game in pairs(found) do
     if now - game.seen > 3000 then
       found[key] = nil
-    elseif not game.started and game.players < MAX_PLAYERS then
+    elseif game.ip ~= "127.0.0.1" then
+      onNetwork[game.name .. ":" .. game.port] = true
+    end
+  end
+  for _, game in pairs(found) do
+    -- a host on this machine is heard over loopback and the network, only list it once.
+    local duplicate = game.ip == "127.0.0.1" and onNetwork[game.name .. ":" .. game.port]
+    if not duplicate and not game.started and game.players < MAX_PLAYERS then
       list[#list + 1] = game
     end
   end
@@ -555,7 +580,7 @@ function lan.getLocalIP()
   if not socket then
     return nil
   end
-  local udp = socket.udp()
+  local udp = newUdp()
   if not udp then
     return nil
   end

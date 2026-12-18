@@ -10,6 +10,8 @@ local powerUps = require("modules.powerUps")
 local player = require("modules.player")
 local tutorialModule = require("modules.tutorialModule")
 local lan = require("modules.lan")
+local raceChat = require("modules.raceChat")
+local population = require("modules.offline.population")
 
 local scene = storyboard.newScene()
 
@@ -27,7 +29,9 @@ local PLAYER_SCREEN_X, PLAYER_SCREEN_Y = 150, 204
 local ZOOM_STRENGTH = 0.8
 local ZOOM = math.max(1, (display.actualContentWidth / 480) ^ ZOOM_STRENGTH)
 -- 340 wide on a 480 screen; wider screens keep the same gap to the jump and power-up buttons.
-local PROGRESS_BAR_WIDTH = 340 + math.max(0, display.actualContentWidth - 480)
+-- keep the 28 wide head cards clear of the 64 wide jump and power up buttons at both ends.
+local PROGRESS_BAR_MARGIN = 64 + 14 + 6
+local PROGRESS_BAR_WIDTH = display.actualContentWidth - PROGRESS_BAR_MARGIN * 2
 local PROGRESS_BAR_LEFT = display.contentCenterX - PROGRESS_BAR_WIDTH * 0.5
 local FINISH_TIMEOUT = 30000
 local KILLING_POWER_UPS = { [1] = "blade", [2] = "trap", [3] = "lightning", [9] = "ninja" }
@@ -137,6 +141,7 @@ function scene:enterScene()
   local resultReported = false
   local raceStats = { kills = 0, deaths = 0, suicides = 0, pickups = 0, killsBy = {} }
   local onPowerUpTouch, onMessage, countdownTick, startCountdown, setUpLan
+  local chat
 
   system.activate("multitouch")
 
@@ -320,6 +325,9 @@ function scene:enterScene()
 
   local function killMessage(killerId, powerUpId, victimId)
     recordKill(killerId, powerUpId, victimId)
+    if chat and KILLING_POWER_UPS[powerUpId] then
+      chat.onKill(killerId, victimId)
+    end
     killFeed.y = killFeed.y + display.contentHeight * 0.05
     timer.performWithDelay(200, function() return addKillFeedEntry(killerId, powerUpId, victimId) end, 1)
   end
@@ -353,6 +361,9 @@ function scene:enterScene()
     placeLayer(nearGroup, -me.x * 0.8, -me.y * 0.8)
     placeLayer(mountainGroup, -me.x * 0.2, -me.y * 0.2)
     placeLayer(cloudGroup, -me.x * 0.05, -me.y * 0.05)
+    if chat then
+      chat.update()
+    end
     if raceStarted then
       for i = 1, #players do
         if isNearPlayer(i) then
@@ -396,6 +407,19 @@ function scene:enterScene()
     if finishedId == me.id then
       showPosition(myPlace)
     end
+    if chat and finishedId and players[finishedId] then
+      local finishedTime = players[finishedId].getPlayerGoalTime()
+      if finishedTime > 0 then
+        local place = 1
+        for i = 1, #players do
+          local other = players[i].getPlayerGoalTime()
+          if i ~= finishedId and other > 0 and other < finishedTime then
+            place = place + 1
+          end
+        end
+        chat.onFinish(finishedId, place)
+      end
+    end
     if finished == #players then
       allFinished = true
       if finishTimeout then
@@ -427,6 +451,23 @@ function scene:enterScene()
         raceStats.mapId = storyboard.gameDataTable.mapSelected
         raceStats.gameType = storyboard.gameType
         storyboard.gameDataTable.gameStats = storyboard.tcpClient.reportRaceResult(raceStats)
+      elseif lanMode and not resultReported then
+        -- lan races only count towards achievements.
+        resultReported = true
+        local sorted = {}
+        for i, entry in ipairs(ranking) do
+          sorted[i] = entry
+        end
+        table.sort(sorted, function(a, b) return a.goalTime < b.goalTime end)
+        local racers = {}
+        for place, entry in ipairs(sorted) do
+          racers[place] = { name = entry.username, place = place }
+          if entry.index == me.id then
+            raceStats.position = place
+          end
+        end
+        raceStats.racers = racers
+        storyboard.comm.reportLanRace(raceStats)
       end
       timer.performWithDelay(2000, gotoResults, 1)
     end
@@ -662,6 +703,10 @@ function scene:enterScene()
           racer.usedPowerUp()
         end
       end
+    elseif message.m == "c" then
+      if chat then
+        chat.receive(message.i, message.c)
+      end
     elseif message.m == "j" then
       if racer.getPlayerGoalTime() > 0 then
         return
@@ -684,6 +729,9 @@ function scene:enterScene()
         players[i].setBotModuleFunction(onMessage, raceStartTime)
       end
       playSound("start")
+      if chat then
+        chat.raceStarted()
+      end
       timer.cancel(event.source)
     else
       playSound("countdown")
@@ -761,6 +809,9 @@ function scene:enterScene()
   end
 
   local function onKey(event)
+    if chat and not ended and not raceMenu and chat.onKey(event) then
+      return true
+    end
     if event.phase == "down" and ended == false and raceStarted and not raceMenu then
       if pcSettings.matchesKey("jump", event.keyName) then
         onJumpTouch(nil, { phase = "began" })
@@ -787,6 +838,9 @@ function scene:enterScene()
       powerUpArea:addEventListener("touch", powerUpArea)
       jumpArea:addEventListener("touch", jumpArea)
       homeButton:addEventListener("touch", homeButton)
+      if chat then
+        chat.enableInput()
+      end
       backKeyEnabled = true
     end
   end
@@ -801,10 +855,17 @@ function scene:enterScene()
     if powerUpIcon then
       view:insert(powerUpIcon)
     end
+    if chat then
+      chat.bringToFront()
+    end
   end
 
   function cleanUp()
     ended = true
+    if chat then
+      chat.clean()
+      chat = nil
+    end
     closeRaceMenu()
     cancelTimers()
     if lanMode then
@@ -913,6 +974,32 @@ function scene:enterScene()
     players[i].setKillMessageFunction(killMessage)
   end
   map.setMapName(gameGroup, me.x, ZOOM)
+
+  -- chat is for races with other racers: quick play (bots) and lan.
+  if (storyboard.gameType == 2 or lanMode) and not storyboard.config.tutorial then
+    local chattyBots = {}
+    if storyboard.gameType == 2 and not lanMode then
+      for i = 1, #players do
+        if players[i] ~= me then
+          for _, racer in ipairs(storyboard.tcpClient.getRacers()) do
+            if racer.name == players[i].getUsername() and racer.botId then
+              local bot = population.getById(racer.botId)
+              if bot and bot.chatty then
+                chattyBots[i] = true
+              end
+            end
+          end
+        end
+      end
+    end
+    chat = raceChat.new({
+      view = view, worldGroup = foregroundGroup, players = players, me = me, homeButton = homeButton,
+      font = font, playSound = playSound, bots = chattyBots, showKeys = pcMode.isPC,
+      send = lanMode and function(phraseIndex)
+        lan.sendRace({ m = "c", i = me.id, c = phraseIndex })
+      end or nil,
+    })
+  end
   powerUps.init()
   powerUps.addPlaySoundFunction(playSound)
   showPowerUpIcon(me.getPowerUp())

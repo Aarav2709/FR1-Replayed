@@ -4,6 +4,7 @@ local storyboard = require("modules.storyboard")
 local serverData = require("modules.offline.serverData")
 local population = require("modules.offline.population")
 local challenges = require("modules.offline.challenges")
+local achievements = require("modules.offline.achievements")
 local accessories = require("modules.accessories")
 
 local socialServer = {}
@@ -107,6 +108,26 @@ local function checkWeekRollover()
   end
 end
 
+-- toasts for finished achievements. a big batch (old stats counted for the first time) becomes one toast.
+local MAX_SEPARATE_TOASTS = 2
+
+local function announceAchievements(completed)
+  if not push or #completed == 0 then
+    return
+  end
+  if #completed > MAX_SEPARATE_TOASTS then
+    local coins = 0
+    for _, a in ipairs(completed) do
+      coins = coins + a.coins
+    end
+    push({ m = "s", k = "a", c = coins, h = #completed .. " achievements" })
+    return
+  end
+  for _, a in ipairs(completed) do
+    push({ m = "s", k = "a", c = a.coins, h = a.title })
+  end
+end
+
 local handlers = {}
 
 handlers.l = function(packet, reply)
@@ -116,6 +137,7 @@ handlers.l = function(packet, reply)
     return
   end
   checkWeekRollover()
+  local unlocked = achievements.evaluate()
   local p = profile()
   reply({
     m = "l",
@@ -126,6 +148,7 @@ handlers.l = function(packet, reply)
     e = p.games,
     i = p.coins,
   })
+  announceAchievements(unlocked)
 end
 
 handlers.m = function(_, reply)
@@ -198,7 +221,9 @@ handlers.o = function(packet, reply)
     p.coins = p.coins - item.price
     table.insert(p.items[item.category], itemId)
     serverData.save()
+    local unlocked = achievements.recordPurchase()
     reply({ m = "o", a = 1, i = itemId, c = p.coins })
+    announceAchievements(unlocked)
   end
 end
 
@@ -213,6 +238,23 @@ handlers.p = function(packet, reply)
   end
   serverData.save()
   reply({ m = "p", a = 1, d = { p.avatar[1], p.avatar[2], p.avatar[3], p.avatar[4] } })
+end
+
+handlers.v = function(_, reply)
+  local list, done, total = achievements.getList()
+  reply({ m = "v", l = list, d = done, n = total, c = profile().coins })
+end
+
+-- a finished lan race: counts for achievements only (no coins, rating or ranking stats).
+handlers.L = function(packet, reply)
+  local unlocked = achievements.recordLanRace({
+    position = tonumber(packet.position) or 99,
+    kills = tonumber(packet.kills) or 0,
+    deaths = tonumber(packet.deaths) or 0,
+    racers = type(packet.racers) == "table" and packet.racers or {},
+  })
+  reply({ m = "L", c = profile().coins })
+  announceAchievements(unlocked)
 end
 
 handlers.w = function() end
@@ -287,6 +329,7 @@ function socialServer.recordRace(result)
     serverData.save()
     push({ m = "s", c = challenge.c, h = challenge.h })
   end
+  announceAchievements(achievements.recordRace(result, #completed))
   return p
 end
 

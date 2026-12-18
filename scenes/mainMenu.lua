@@ -5,6 +5,7 @@ local gui = require("modules.gui")
 local createSprite = require("modules.createSprite")
 local pcMode = require("modules.pcMode")
 local serverData = require("modules.offline.serverData")
+local menuLogo = require("modules.menuLogo")
 
 local scene = storyboard.newScene()
 
@@ -76,11 +77,17 @@ function scene:createScene()
   storyboard.playerInfo = storyboard.database.getPlayerInformation()
   storyboard.comm.startSocialTCP(onSocialMessage)
 
-  local background = display.newImageRect("images/gui/background/background_mainMenu.png", 480, 320)
+  local background = display.newImageRect("images/gui/background/background_mainMenuClean.png", 480, 320)
   background.anchorY = 0
   background.x = display.contentWidth * 0.5
   background.y = 0
   group:insert(background)
+  menuLogo.blur(background, 2.5)
+
+  -- the logo used to be painted into the background at full size, it is smaller now to fit "Replayed".
+  local logoGroup = menuLogo.new(group, 0.72, font)
+  logoGroup.x = background.x
+  logoGroup.y = background.y + 42 * background.yScale
 
   local H = display.contentHeight
   local playY = math.min(H * 0.575 * background.yScale, H - 75)
@@ -90,8 +97,8 @@ function scene:createScene()
     onRelease = onSettings, x = 30, y = H - 30, displayGroup = group })
   buttons.ranking = gui.newButton({ image = "images/gui/button/ranking.png", width = 50, height = 50,
     onRelease = onRanking, x = 85, y = H - 30, displayGroup = group })
-  buttons.lan = gui.newButton({ image = "images/gui/button/blank.png", width = 60, height = 50,
-    text = { string = "LAN", size = 22 }, onRelease = onLan, x = 145, y = H - 30, displayGroup = group })
+  buttons.lan = gui.newButton({ image = "images/gui/button/social.png", width = 50, height = 50,
+    onRelease = onLan, x = 140, y = H - 30, displayGroup = group })
   buttons.market = gui.newButton({ image = "images/gui/button/market.png", width = 80, height = 50,
     onRelease = onMarket, x = display.contentWidth - 50, y = H - 30, displayGroup = group })
   buttons.challenges = gui.newButton({ image = "images/gui/button/earnCoins.png", width = 50, height = 50,
@@ -106,6 +113,7 @@ function scene:createScene()
       button.showButton(false)
     end
     background.isVisible = false
+    logoGroup.isVisible = false
     local blurred = display.newImageRect("images/gui/background/background_playMenu.png", 480, 320)
     blurred.x, blurred.y = W * 0.5, H * 0.5
     blurred.fill.effect = "filter.blurGaussian"
@@ -121,20 +129,19 @@ function scene:createScene()
       { "Play", onPlay },
       { "Shop", onMarket },
       { "Leagues", onRanking },
-      { "LAN", onLan },
+      { "Custom Play", onLan },
       { "Challenges", onChallenges },
       { "Settings", onSettings },
       { "Quit", function() native.requestExit() end },
     }
     local columnX = W - PLANK_W * 0.5 - 24
     local listH = #items * PLANK_H + (#items - 1) * PLANK_GAP
-    local logo = display.newImageRect(pcMenu, "images/gui/menu_logo.png", 302, 77.5)
     local logoRoom = H - (listH + 10 + 10 + 20) - 16
-    local logoScale = math.max(0.2, math.min((PLANK_W - 10) / 302, logoRoom / 77.5))
-    logo.xScale, logo.yScale = logoScale, logoScale
-    local logoH = 77.5 * logoScale
+    -- the logo with its subtitle is about 1.35 times as tall as the logo alone.
+    local logoScale = math.max(0.2, math.min((PLANK_W - 10) / menuLogo.WIDTH, logoRoom / (menuLogo.HEIGHT * 1.35)))
+    local logo, logoH = menuLogo.new(pcMenu, logoScale, font)
     local columnTop = (H - (logoH + 10 + listH + 10 + 20)) * 0.5
-    logo.x, logo.y = columnX, columnTop + logoH * 0.5
+    logo.x, logo.y = columnX, columnTop + menuLogo.HEIGHT * logoScale * 0.5
     local firstY = columnTop + logoH + 10 + PLANK_H * 0.5
 
     for i, item in ipairs(items) do

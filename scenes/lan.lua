@@ -1,80 +1,84 @@
--- lan menu. host a game or join one on the network.
+-- custom play. host a race for friends on the same network, or join one from the list.
 
 local storyboard = require("modules.storyboard")
 local gui = require("modules.gui")
 local lan = require("modules.lan")
+local ui = require("modules.customPlayUI")
 
 local scene = storyboard.newScene()
 
+local MAX_ROWS = 4
+local ROW_HEIGHT = 46
+local JOIN_Y = 292
+local JOIN_WIDTH = 44
+
 local homeButton, hostButton, joinButton
-local gameButtons = {}
+local rowGroup
+local rowButtons = {}
 local ipField, statusText, searchingText
-local refreshTimer
+local avatarParts
+local refreshTimer, dotsTimer
 local onFrame, onKey
 
-local function clearGames()
-  for _, button in ipairs(gameButtons) do
-    button.removeListener()
-    display.remove(button.text)
-    display.remove(button)
+local function clearRows()
+  for _, button in ipairs(rowButtons) do
+    button:removeEventListener("touch", button)
   end
-  gameButtons = {}
+  rowButtons = {}
+  if rowGroup then
+    for i = rowGroup.numChildren, 1, -1 do
+      display.remove(rowGroup[i])
+    end
+  end
+end
+
+local function leave(sceneName)
+  storyboard.gotoScene(sceneName)
+  storyboard.purgeScene("scenes.lan")
 end
 
 function scene:createScene()
   local view = self.view
-  local font = storyboard.gameDataTable.font
-  local width = display.contentWidth
-  local leftX, rightX = width * 0.27, width * 0.73
+  local leftWidth = ui.leftWidth()
+  local centerX = leftWidth * 0.5
 
-  local background = display.newImageRect("images/gui/background/login.png", 480, 320)
-  background.x = width * 0.5
-  background.y = display.contentHeight * 0.5
-  view:insert(background)
+  ui.newBackground(view, "Join a Game")
+  rowGroup = display.newGroup()
+  view:insert(rowGroup)
 
-  local function addText(text, size, x, y, boxWidth)
-    local label = display.newText({
-      text = text, x = x, y = y, width = boxWidth, font = font, fontSize = size * 2, align = "center",
-    })
-    label:setFillColor(1, 1, 1)
-    label.xScale, label.yScale = 0.5, 0.5
-    view:insert(label)
-    return label
-  end
+  ui.newText(view, "Custom Play", centerX, 26, 26, ui.WHITE)
 
-  local function addPanel(x)
-    local panel = display.newImageRect("images/gui/background/settingsWall1.png", 230, 190)
-    panel.x, panel.y = x, 155
-    view:insert(panel)
-  end
+  local avatarGroup = display.newGroup()
+  avatarGroup.x, avatarGroup.y = centerX, 118
+  view:insert(avatarGroup)
+  avatarParts = ui.newAvatar(avatarGroup, storyboard.database.getAvatarData(), 1, 0.5)
+  ui.newText(view, storyboard.playerInfo.username, centerX, 176, 18, ui.WHITE)
 
-  addText("LAN", 26, width * 0.5, 30)
-  addPanel(leftX)
-  addPanel(rightX)
-
-  addText("Host a game", 18, leftX, 82)
-  addText("Other players on your network will see your game and can join it.", 12, leftX, 118, 380)
+  ui.newText(view, "Host a race for friends on your network,\nor join one from the list.", centerX, 214, 11,
+    ui.WHITE, leftWidth - 30)
   local address = lan.getLocalIP()
   if address then
-    addText("Your address " .. address, 12, leftX, 228)
+    ui.newText(view, "Your address: " .. address, centerX, 244, 10, ui.WHITE)
   end
 
-  addText("Join a game", 18, rightX, 82)
-  searchingText = addText("Searching the network", 12, rightX, 125)
-  statusText = addText("", 13, width * 0.5, 298)
+  searchingText = ui.newText(view, "Searching", ui.panelCenter(), 80, 14, ui.DARK)
+  statusText = ui.newText(view, "", ui.panelCenter(), 256, 10, { 0.7, 0.1, 0.1 }, ui.PANEL_WIDTH - 16)
+
+  ui.newRowLine(view, 268)
+  ui.newText(view, "Address", ui.panelLeft() + 26, JOIN_Y, 10, ui.DARK)
 
   local function enterLobby(gameType)
     storyboard.gameType = gameType
-    storyboard.gotoScene("scenes.lanLobby")
-    storyboard.purgeScene("scenes.lan")
+    leave("scenes.lanLobby")
   end
 
   local function join(ip, port)
+    statusText.text = ""
     local ok = lan.join(ip, port, storyboard.playerInfo.username, storyboard.database.getAvatarData())
     if ok then
       enterLobby(4)
     else
-      statusText.text = "Could not connect"
+      statusText.text = "Could not connect to " .. ip
     end
   end
   scene.join = join
@@ -82,7 +86,7 @@ function scene:createScene()
   hostButton = gui.newButton({
     image = "images/gui/button/blank.png",
     text = { string = "Host", size = 22 },
-    width = 100, height = 50, x = leftX, y = 172, displayGroup = view,
+    width = ui.SIGN_WIDTH, height = ui.SIGN_HEIGHT, x = ui.signX(3), y = ui.SIGN_Y, displayGroup = view,
     onRelease = function()
       local ok = lan.host(storyboard.playerInfo.username, storyboard.database.getAvatarData())
       if ok then
@@ -94,12 +98,12 @@ function scene:createScene()
   })
   joinButton = gui.newButton({
     image = "images/gui/button/blank.png",
-    text = { string = "Join", size = 16 },
-    width = 64, height = 34, x = rightX + 78, y = 226, displayGroup = view,
+    text = { string = "Join", size = 14 },
+    width = JOIN_WIDTH, height = 30, x = display.contentWidth - 10 - JOIN_WIDTH * 0.5, y = JOIN_Y, displayGroup = view,
     onRelease = function()
       local ip = string.gsub(ipField and ipField.text or "", "%s", "")
       if ip == "" then
-        statusText.text = "Enter the host address"
+        statusText.text = "Enter the host's address"
       else
         join(ip)
       end
@@ -107,27 +111,57 @@ function scene:createScene()
   })
   homeButton = gui.newButton({
     image = "images/gui/button/home.png",
-    width = storyboard.gameDataTable.backButton[1], height = storyboard.gameDataTable.backButton[2],
-    onRelease = function()
-      storyboard.gotoScene("scenes.mainMenu")
-      storyboard.purgeScene("scenes.lan")
-    end,
-    x = storyboard.gameDataTable.backButton[3], y = storyboard.gameDataTable.backButton[4],
-    displayGroup = view,
+    width = ui.SIGN_WIDTH, height = ui.SIGN_HEIGHT, x = ui.signX(1), y = ui.SIGN_Y, displayGroup = view,
+    onRelease = function() leave("scenes.mainMenu") end,
   })
   if not lan.isAvailable() then
     statusText.text = "LAN is not available on this device"
+    searchingText.isVisible = false
   end
 end
 
 function scene:enterScene()
-  local view = self.view
   local backKeyEnabled, backPressed = false, false
-  local lastList = nil
-  local rightX = display.contentWidth * 0.73
+  local lastList
+  local dots = 0
 
-  ipField = native.newTextField(rightX - 38, 226, 118, 28)
+  -- the field sits between the label and the join sign with a gap on both sides.
+  local fieldLeft = ui.panelLeft() + 50
+  local fieldRight = display.contentWidth - 10 - JOIN_WIDTH - 6
+  ipField = native.newTextField((fieldLeft + fieldRight) * 0.5, JOIN_Y, fieldRight - fieldLeft, 22)
   ipField.placeholder = "192.168.0.10"
+  ipField.size = 10
+
+  local function addRow(index, game)
+    local top = ui.HEADER_HEIGHT + (index - 1) * ROW_HEIGHT
+    local cell = display.newRect(ui.panelLeft() + 2, top, ui.PANEL_WIDTH - 2, ROW_HEIGHT - 2)
+    cell.anchorX, cell.anchorY = 0, 0
+    cell:setFillColor(ui.PAPER[1], ui.PAPER[2], ui.PAPER[3])
+    rowGroup:insert(cell)
+    local name = ui.newText(rowGroup, game.name, ui.panelLeft() + 14, top + 16, 15, ui.DARK)
+    name.anchorX = 0
+    local players = ui.newText(rowGroup, game.players .. " / 4 players", ui.panelLeft() + 14, top + 32, 10, ui.LINE)
+    players.anchorX = 0
+    local joinText = ui.newText(rowGroup, "Join", display.contentWidth - 24, top + ROW_HEIGHT * 0.5 - 1, 14, ui.DARK)
+    ui.newRowLine(rowGroup, top + ROW_HEIGHT - 1)
+    function cell:touch(event)
+      if event.phase == "began" then
+        cell:setFillColor(0.85, 0.78, 0.66)
+        display.getCurrentStage():setFocus(cell, event.id)
+      elseif event.phase == "ended" or event.phase == "cancelled" then
+        display.getCurrentStage():setFocus(cell, nil)
+        cell:setFillColor(ui.PAPER[1], ui.PAPER[2], ui.PAPER[3])
+        local b = cell.contentBounds
+        if event.phase == "ended" and event.x >= b.xMin and event.x <= b.xMax and event.y >= b.yMin and event.y <= b.yMax then
+          joinText.text = "..."
+          scene.join(game.ip, game.port)
+        end
+      end
+      return true
+    end
+    cell:addEventListener("touch", cell)
+    rowButtons[#rowButtons + 1] = cell
+  end
 
   local function refreshGames()
     local list = lan.getFound()
@@ -139,30 +173,25 @@ function scene:enterScene()
       return
     end
     lastList = key
-    clearGames()
-    searchingText.isVisible = #list == 0
-    for i = 1, math.min(#list, 3) do
-      local game = list[i]
-      local button = gui.newButton({
-        image = "images/gui/button/blank.png",
-        text = { string = game.name .. "  " .. game.players .. "/4", size = 15 },
-        width = 190, height = 30, x = rightX, y = 98 + i * 32, displayGroup = view,
-        onRelease = function() scene.join(game.ip, game.port) end,
-      })
-      button.addListener()
-      gameButtons[#gameButtons + 1] = button
+    clearRows()
+    searchingText.isVisible = #list == 0 and lan.isAvailable()
+    for i = 1, math.min(#list, MAX_ROWS) do
+      addRow(i, list[i])
     end
   end
 
   lan.startScan()
   refreshTimer = timer.performWithDelay(500, refreshGames, 0)
+  dotsTimer = timer.performWithDelay(400, function()
+    dots = dots % 3 + 1
+    searchingText.text = "Searching" .. string.rep(".", dots)
+  end, 0)
 
   function onFrame()
     if backPressed then
       backPressed = false
       backKeyEnabled = false
-      storyboard.gotoScene("scenes.mainMenu")
-      storyboard.purgeScene("scenes.lan")
+      leave("scenes.mainMenu")
     end
   end
 
@@ -189,12 +218,11 @@ function scene:enterScene()
 end
 
 function scene:exitScene()
-  if refreshTimer then
-    timer.cancel(refreshTimer)
-    refreshTimer = nil
-  end
+  timer.cancel(refreshTimer)
+  timer.cancel(dotsTimer)
+  refreshTimer, dotsTimer = nil, nil
   lan.stopScan()
-  clearGames()
+  clearRows()
   display.remove(ipField)
   ipField = nil
   hostButton.removeListener()
@@ -205,7 +233,9 @@ function scene:exitScene()
 end
 
 function scene:destroyScene()
-  homeButton, hostButton, joinButton = nil, nil, nil
+  ui.removeAvatar(avatarParts)
+  avatarParts = nil
+  homeButton, hostButton, joinButton, rowGroup = nil, nil, nil, nil
 end
 
 scene:addEventListener("createScene", scene)

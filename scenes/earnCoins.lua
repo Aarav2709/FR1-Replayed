@@ -1,4 +1,4 @@
--- daily challenges.
+-- daily challenges and achievements, one tab each.
 
 local storyboard = require("modules.storyboard")
 local gui = require("modules.gui")
@@ -6,12 +6,15 @@ local tableView = require("modules.tableView")
 
 local scene = storyboard.newScene()
 
-local homeButton
+local homeButton, dailyTab, achievementsTab
 local challenges
 local minutesLeft
 local timeLeftText
-local setChallenges, showCoins, cleanUp, stopTimer
+local setChallenges, showCoins, cleanUp, stopTimer, openTab
 local onFrame, onKey
+
+local DAILY, ACHIEVEMENTS = 1, 2
+local currentTab = DAILY
 
 local FRAME_SCALE = display.contentWidth / 480
 local LIST_LEFT = 100 * FRAME_SCALE
@@ -24,9 +27,10 @@ function scene:createScene()
   local font = storyboard.gameDataTable.font
   local FONT_SIZE = 30
   local WHITE = { 1, 1, 1, 1 }
-  local frame, title, newChallengesText, coinIcon, coinsText, loadingText
+  local frame, title, newChallengesText, coinIcon, coinsText, loadingText, achievementsText
   local list
   challenges = {}
+  currentTab = DAILY
 
   local function showList()
     if list then
@@ -116,18 +120,25 @@ function scene:createScene()
     view:insert(title)
     view:insert(newChallengesText)
     view:insert(timeLeftText)
+    view:insert(achievementsText)
     view:insert(coinIcon)
     if coinsText then
       view:insert(coinsText)
     end
     homeButton.updateDisplay(view)
+    dailyTab.updateDisplay(view)
+    achievementsTab.updateDisplay(view)
   end
 
   function setChallenges(packet)
     challenges = {}
     if packet then
       challenges = packet.l
-      minutesLeft = packet.t
+      if packet.m == "r" then
+        minutesLeft = packet.t
+      elseif packet.d and packet.n then
+        achievementsText.text = packet.d .. " / " .. packet.n .. "\n" .. storyboard.localized.get("done")
+      end
       showList()
     end
   end
@@ -166,14 +177,68 @@ function scene:createScene()
   newChallengesText:setFillColor(WHITE[1], WHITE[2], WHITE[3], WHITE[4])
   newChallengesText.anchorX, newChallengesText.anchorY = 0, 0
   newChallengesText.xScale, newChallengesText.yScale = 0.5, 0.5
-  newChallengesText.x, newChallengesText.y = 6 + (LIST_LEFT - 100) * 0.5, 110
+  newChallengesText.x, newChallengesText.y = 6 + (LIST_LEFT - 100) * 0.5, 160
   view:insert(newChallengesText)
   timeLeftText = display.newText("", 0, 0, font, FONT_SIZE)
   timeLeftText:setFillColor(WHITE[1], WHITE[2], WHITE[3], WHITE[4])
   timeLeftText.anchorX, timeLeftText.anchorY = 0.5, 0
   timeLeftText.xScale, timeLeftText.yScale = 0.5, 0.5
-  timeLeftText.x, timeLeftText.y = LIST_LEFT * 0.5, 145
+  timeLeftText.x, timeLeftText.y = LIST_LEFT * 0.5, 195
   view:insert(timeLeftText)
+  achievementsText = display.newText({ text = "", x = LIST_LEFT * 0.5, y = 185, width = 180, font = font,
+    fontSize = FONT_SIZE * 1.2, align = "center" })
+  achievementsText:setFillColor(WHITE[1], WHITE[2], WHITE[3], WHITE[4])
+  achievementsText.xScale, achievementsText.yScale = 0.5, 0.5
+  achievementsText.isVisible = false
+  view:insert(achievementsText)
+
+  local TAB_WIDTH, TAB_HEIGHT = 84, 42
+  local function newTab(label, y, tab)
+    return gui.newButton({
+      image = "images/gui/button/blank.png", text = { string = storyboard.localized.get(label), size = 13 },
+      width = TAB_WIDTH, height = TAB_HEIGHT, x = LIST_LEFT * 0.5, y = y, displayGroup = view,
+      onRelease = function() openTab(tab) end,
+    })
+  end
+  dailyTab = newTab("Daily", 78, DAILY)
+  achievementsTab = newTab("Achievements", 124, ACHIEVEMENTS)
+
+  local function markTab(button, selected)
+    local alpha = selected and 1 or 0.55
+    button.alpha = alpha
+    button.getText().alpha = alpha
+  end
+
+  function openTab(tab)
+    currentTab = tab
+    markTab(dailyTab, tab == DAILY)
+    markTab(achievementsTab, tab == ACHIEVEMENTS)
+    local isDaily = tab == DAILY
+    title.text = storyboard.localized.get(isDaily and "Challenges" or "Achievements")
+    newChallengesText.isVisible = isDaily
+    timeLeftText.isVisible = isDaily
+    achievementsText.isVisible = not isDaily
+    if list then
+      list:cleanUp()
+      list = nil
+    end
+    if loadingText then
+      loadingText.isVisible = true
+    else
+      loadingText = display.newText(storyboard.localized.get("Loading"), 0, 0, font, FONT_SIZE * 1.5)
+      loadingText:setFillColor(0, 0, 0, 1)
+      loadingText.xScale, loadingText.yScale = 0.5, 0.5
+      loadingText.x, loadingText.y = CONTENT_X, 70
+      view:insert(loadingText)
+    end
+    if isDaily then
+      storyboard.comm.getDaliyChallanges()
+    else
+      storyboard.comm.getAchievements()
+    end
+  end
+  markTab(dailyTab, true)
+  markTab(achievementsTab, false)
   homeButton = gui.newButton({
     image = "images/gui/button/home.png",
     width = storyboard.gameDataTable.backButton[1], height = storyboard.gameDataTable.backButton[2],
@@ -226,11 +291,14 @@ function scene:enterScene()
   end
 
   storyboard.comm.setCallback(function(packet)
-    if packet.m == "r" then
+    if packet.m == "r" and currentTab == DAILY then
       showCoins()
       setChallenges(packet)
       lastMinute = 0
       updateTimeLeft()
+    elseif packet.m == "v" and currentTab == ACHIEVEMENTS then
+      showCoins()
+      setChallenges(packet)
     end
   end)
   storyboard.comm.getDaliyChallanges()
@@ -264,6 +332,8 @@ function scene:enterScene()
   timer.performWithDelay(200, function()
     if storyboard.getCurrentSceneName() == "scenes.earnCoins" then
       homeButton.addListener()
+      dailyTab.addListener()
+      achievementsTab.addListener()
       backKeyEnabled = true
     end
   end, 1)
@@ -280,15 +350,17 @@ function scene:exitScene()
   cleanUp()
   stopTimer()
   homeButton.removeListener()
+  dailyTab.removeListener()
+  achievementsTab.removeListener()
   Runtime:removeEventListener("key", onKey)
   Runtime:removeEventListener("enterFrame", onFrame)
   storyboard.comm.setCallback(function() end)
 end
 
 function scene:destroyScene()
-  homeButton = nil
+  homeButton, dailyTab, achievementsTab = nil, nil, nil
   challenges, minutesLeft = nil, nil
-  setChallenges, showCoins, cleanUp, stopTimer = nil, nil, nil, nil
+  setChallenges, showCoins, cleanUp, stopTimer, openTab = nil, nil, nil, nil, nil
 end
 
 scene:addEventListener("createScene", scene)

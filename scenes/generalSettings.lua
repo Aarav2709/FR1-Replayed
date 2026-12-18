@@ -1,18 +1,18 @@
--- sound, notifications and language overlay.
+-- sound, race chat and language overlay.
 
 local storyboard = require("modules.storyboard")
 local gui = require("modules.gui")
 
 local scene = storyboard.newScene()
 
-local panel, closeButton, notificationOffButton
+local panel, closeButton, chatOffButton
 local removeListeners, onFrame, onKey
 
 function scene:createScene()
   local view = self.view
   local font = storyboard.gameDataTable.font
-  local soundOn, soundOff, notificationOn, languageButton
-  local SOUND_X, NOTIFICATION_X, LANGUAGE_X = -85, 0, 85
+  local soundOn, soundOff, chatOnButton, languageButton
+  local SOUND_X, CHAT_X, LANGUAGE_X = -85, 0, 85
   panel = display.newGroup()
 
   local dim = display.newRect(0, 0, display.contentWidth, display.contentHeight)
@@ -36,15 +36,15 @@ function scene:createScene()
     end
   end
 
-  local function toggleNotifications()
-    if storyboard.database.getNotification() == 1 then
-      storyboard.database.setNotification(0)
-      notificationOffButton.alpha = 1
-      notificationOn.alpha = 0
+  local function toggleChat()
+    if storyboard.database.getChat() == 1 then
+      storyboard.database.setChat(0)
+      chatOffButton.alpha = 1
+      chatOnButton.alpha = 0
     else
-      storyboard.database.setNotification(1)
-      notificationOn.alpha = 1
-      notificationOffButton.alpha = 0
+      storyboard.database.setChat(1)
+      chatOnButton.alpha = 1
+      chatOffButton.alpha = 0
     end
   end
 
@@ -56,10 +56,8 @@ function scene:createScene()
   end
   soundOn = newToggle("images/gui/button/mute.png", SOUND_X, nil, nil, toggleSound)
   soundOff = newToggle("images/gui/button/unmute.png", SOUND_X, nil, nil, toggleSound)
-  notificationOn = newToggle("images/gui/button/notification.png", NOTIFICATION_X,
-    storyboard.gameDataTable.backButton[1], storyboard.gameDataTable.backButton[2], toggleNotifications)
-  notificationOffButton = newToggle("images/gui/button/notificationOff.png", NOTIFICATION_X,
-    storyboard.gameDataTable.backButton[1], storyboard.gameDataTable.backButton[2], toggleNotifications)
+  chatOnButton = newToggle("images/gui/button/chatOn.png", CHAT_X, nil, nil, toggleChat)
+  chatOffButton = newToggle("images/gui/button/chatOff.png", CHAT_X, nil, nil, toggleChat)
 
   languageButton = gui.newButton({
     image = "images/gui/button/blank.png",
@@ -91,16 +89,13 @@ function scene:createScene()
   else
     languageButton.getText().text = storyboard.localized.get("English")
   end
-  if storyboard.localized.language ~= "en" then
-    notificationOffButton.alpha = 0
-    notificationOn.alpha = 0
-  elseif storyboard.database.getNotification() == 1 then
-    notificationOffButton.alpha = 0
+  if storyboard.database.getChat() == 1 then
+    chatOffButton.alpha = 0
   else
-    notificationOn.alpha = 0
+    chatOnButton.alpha = 0
   end
 
-  local buttons = { soundOff, notificationOn, notificationOffButton, soundOn, languageButton }
+  local buttons = { soundOff, chatOnButton, chatOffButton, soundOn, languageButton }
   function panel.addButtonListeners()
     for _, button in ipairs(buttons) do
       button.addListener()
@@ -163,7 +158,7 @@ function scene:enterScene()
   end
 
   timer.performWithDelay(200, function()
-    if notificationOffButton then
+    if chatOffButton then
       backKeyEnabled = true
       closeButton.addListener()
       panel.addButtonListeners()
@@ -181,7 +176,7 @@ end
 function scene:destroyScene()
   removeListeners()
   closeButton.removeListener()
-  closeButton, panel, notificationOffButton = nil, nil, nil
+  closeButton, panel, chatOffButton = nil, nil, nil
 end
 
 scene:addEventListener("createScene", scene)

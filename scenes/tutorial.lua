@@ -43,7 +43,7 @@ function scene:createScene()
 
   addText(storyboard.localized.get("MainMenu"), 50, W, H * 0.15)
   addImage("images/gui/button/blank.png", 60, 50, W * 0.8, H * 0.4)
-  addText("LAN", 44, W * 0.8, H * 0.4)
+  addText("Custom\nPlay", 28, W * 0.8, H * 0.4)
   addImage("images/gui/button/market.png", 80, 50, W * 1.2, H * 0.4)
   addText("Play on your network", fontSize * 2, W * 0.8, H * 0.55)
   addText(storyboard.localized.get("Customize"), fontSize * 2, W * 1.2, H * 0.55)

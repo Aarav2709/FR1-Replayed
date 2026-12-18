@@ -30,8 +30,8 @@ end
 
 function scene:createScene()
   local extra = display.contentWidth - 480
-  -- the stall is pinned to the right edge and stretched left on wide screens; shift the preview,
-  -- carousel and buy button back by half of that so they sit in the middle of the stall.
+  -- the stall is pinned to the right edge and stretched left on wide screens; shift the preview
+  -- and carousel back by half of that so they sit in the middle of the stall.
   local center = -extra * 0.5
   local PREVIEW_X = 290 + center
   local view = display.newGroup()
@@ -553,7 +553,7 @@ function scene:createScene()
       string = storyboard.localized.get("Buy"), size = 35, languageSizes = { fr = 23, es = 22, ja = 25, de = 25 },
       color = { 0.39215686274509803, 0.39215686274509803, 0.39215686274509803 },
     },
-    width = 79, height = 50, onRelease = onBuy, x = 430 + center, y = 290, displayGroup = view,
+    width = 79, height = 50, onRelease = onBuy, x = 430, y = 290, displayGroup = view,
   })
   view:insert(leftBar)
 

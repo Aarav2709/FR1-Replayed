@@ -3,6 +3,7 @@
 local storyboard = require("modules.storyboard")
 local sprite = require("modules.sprite")
 local spriteSheets = require("modules.spriteSheets")
+local menuLogo = require("modules.menuLogo")
 
 local scene = storyboard.newScene()
 
@@ -12,10 +13,15 @@ function scene:createScene()
   local group = self.view
   local font = storyboard.gameDataTable.font
 
-  local background = display.newImageRect("images/gui/background/startScreen.png", 480, 320)
+  local background = display.newImageRect("images/gui/background/startScreenClean.png", 480, 320)
   background.x = display.contentWidth * 0.5
   background.y = display.contentHeight * 0.5
   group:insert(background)
+  menuLogo.blur(background, 6)
+
+  local logo = menuLogo.new(group, 0.8, font)
+  logo.x = background.x
+  logo.y = background.y - 160 + 62
 
   local frame = display.newRect(0, 0, 200, 20)
   frame.strokeWidth = 1
@@ -25,7 +31,7 @@ function scene:createScene()
   frame.y = display.contentHeight * 0.5
   group:insert(frame)
 
-  local credit = display.newText("Welcome back to FR1!", 0, 0, font, 44)
+  local credit = display.newText("Welcome back to Fun Run 1: Replayed!", 0, 0, font, 44)
   credit:setFillColor(1, 1, 1, 1)
   credit.xScale, credit.yScale = 0.5, 0.5
   credit.x = display.contentWidth * 0.5
@@ -63,7 +69,7 @@ function scene:enterScene()
     local names = {
       "pickup", "jump", "blade_activate", "blade_hit", "trap_activate", "trap_hit",
       "lightning_activate", "lightning_hit", "speed_activate", "invul_activate", "armor_activate",
-      "countdown", "start", "blood", "magnet_activate", "bounce_activate", "bounce_hit", "message_received",
+      "countdown", "start", "blood", "magnet_activate", "bounce_activate", "bounce_hit", "message_received", "laser",
     }
     for _, name in ipairs(names) do
       sounds[name] = audio.loadSound("sound/sfx_" .. name .. ".wav")

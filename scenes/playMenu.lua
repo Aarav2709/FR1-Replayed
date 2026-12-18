@@ -55,7 +55,7 @@ function scene:createScene()
 
   lanButton = gui.newButton({
     image = "images/gui/button/host.png",
-    text = { string = "LAN", size = 20, y = 30 },
+    text = { string = "Custom Play", size = 16, y = 30 },
     width = 100, height = 100,
     onRelease = function()
       storyboard.gotoScene("scenes.lan")
